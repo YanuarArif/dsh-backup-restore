@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "备份与恢复",
+    "description": "将 DSH 设置、插件、聊天记录和加密的 API key 备份为 ZIP，并在另一台电脑的侧边栏中恢复。",
+    "detail": "docs/DETAIL.md"
+  }
+}

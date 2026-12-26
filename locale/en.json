@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Backup & Restore",
+    "description": "Back up DSH settings, plugins, chat history, and encrypted API keys to a ZIP, then restore them on another PC from the sidebar.",
+    "detail": "docs/DETAIL.md"
+  }
+}

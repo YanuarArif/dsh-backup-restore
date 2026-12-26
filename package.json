@@ -1,0 +1,56 @@
+{
+  "name": "dsh-backup-restore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Back up and restore DeepSeek Harness settings, plugins, chat history, attachments, and encrypted API keys.",
+  "license": "MIT",
+  "author": "Yanuar Lukman Arif",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YanuarArif/dsh-backup-restore.git"
+  },
+  "homepage": "https://github.com/YanuarArif/dsh-backup-restore#readme",
+  "bugs": {
+    "url": "https://github.com/YanuarArif/dsh-backup-restore/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "docs",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "yaml": "^2.9.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}
