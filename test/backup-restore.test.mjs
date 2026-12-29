@@ -51,9 +51,74 @@ function makeSource(root) {
   write(join(localSource, 'index.js'), 'export function apply() {}\n')
   write(join(localSource, 'node_modules', 'not-included.txt'), 'secret from dependency tree')
   write(join(localSource, '.git', 'config'), 'not included')
-  write(join(profileDir, 'cordis.patch.yml'), '# profile patch\n- id: demo\n')
+  const profilePatchText = [
+    '# profile patch',
+    '- id: subagent',
+    "  name: '@deepseek-ai/dsh-subagent'",
+    '  config:',
+    '    maxDepth: 2',
+    '    maxActiveSubagents: 8',
+    '- id: subagent-model-selection-settings',
+    "  name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'",
+    '  config:',
+    '    enabled: true',
+    '    allowedModels:',
+    '      - provider: demo-provider',
+    '        model: demo-model',
+    '    defaultModel:',
+    '      provider: demo-provider',
+    '      model: demo-model',
+    '- id: tool-subagent',
+    "  name: '@deepseek-ai/dsh-tool-subagent'",
+    '  disabled: false',
+    '  config:',
+    '    provider: spawn',
+    '    toolName: orchestrator',
+    '    agentPreset: orchestrator',
+    '    maxDepth: 2',
+    '    modelSelection: true',
+    '- id: tool-subagent-control',
+    "  name: '@deepseek-ai/dsh-tool-subagent-control'",
+    '  disabled: false',
+    '  config:',
+    '    interrupt: false',
+    '- id: agent-preset-registry',
+    "  name: '@deepseek-ai/dsh-agent-preset-registry'",
+    '  config:',
+    '    default: orchestrator',
+    '- id: ui-theme',
+    "  name: '@deepseek-ai/dsh-client-ui-theme'",
+    '  disabled: !!js false',
+    '- insert:',
+    '    - id: tool-subagent-explorer',
+    "      name: '@deepseek-ai/dsh-tool-subagent'",
+    '      config:',
+    '        provider: spawn',
+    '        toolName: specialist_explorer',
+    '        agentPreset: explorer',
+    '        maxDepth: 2',
+    '    - id: tool-subagent-tester',
+    "      name: '@deepseek-ai/dsh-tool-subagent'",
+    '      config:',
+    '        provider: spawn',
+    '        toolName: specialist_tester',
+    '        agentPreset: tester',
+    '        maxDepth: 2',
+    '',
+  ].join('\n')
+  write(join(profileDir, 'cordis.patch.yml'), profilePatchText)
   write(join(home, 'cordis.patch.yml'), '# home patch\n')
   write(join(home, 'AGENTS.md'), '# Personal instructions\n')
+  write(join(home, '.agent-presets', 'orchestrator.yml'), [
+    '- id: preset-orchestrator',
+    "  name: '@deepseek-ai/dsh-agent-preset'",
+    '  config:',
+    '    id: orchestrator',
+    '    plugins: []',
+    '    disabled: !!js false',
+    '',
+  ].join('\n'))
+  write(join(home, '.agent-presets', 'legacy', 'explorer', 'preset.yml'), 'name: Explorer\n')
   write(join(home, '.credentials.yaml'), [
     'version: 1',
     'refs:',
@@ -70,7 +135,7 @@ function makeSource(root) {
   write(join(home, 'sessions', ...sessionRel.split('/')), Buffer.from('session-one'))
   write(join(home, 'attachments', 'v1', 'objects', 'aa', 'abc'), Buffer.from('image-bytes'))
   write(join(home, 'storages', 'workspace.json'), JSON.stringify(workspaceDocument('w1', 'Source workspace', 's1'), null, 2))
-  return { home, profileDir, patchPath: join(profileDir, 'cordis.patch.yml'), localSource, sessionRel }
+  return { home, profileDir, patchPath: join(profileDir, 'cordis.patch.yml'), localSource, sessionRel, profilePatchText }
 }
 
 function makeTarget(root) {
@@ -82,6 +147,8 @@ function makeTarget(root) {
     dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } },
   }, null, 2))
   write(join(profileDir, 'cordis.patch.yml'), '# target patch\n')
+  write(join(home, '.agent-presets', 'orchestrator.yml'), '# old orchestrator preset\n')
+  write(join(home, '.agent-presets', 'keep.yml'), '# keep this target preset\n')
   write(join(home, '.credentials.yaml'), 'version: 1\nrefs:\n  EXISTING_API_KEY: existing-secret\nrecords: {}\n')
   write(join(home, 'sessions', '--D-demo--', 'session-a', 'session.v4.jsonl.zstd'), Buffer.from('target-existing'))
   write(join(home, 'storages', 'workspace.json'), JSON.stringify(workspaceDocument('tw1', 'Target workspace', 'ts1'), null, 2))
@@ -169,11 +236,32 @@ test('backup includes config, history, local plugins, and encrypted API keys onl
     assert.equal(manifest.config.profilePatch, true)
     assert.equal(manifest.config.homePatch, true)
     assert.equal(manifest.config.agents, true)
+    assert.equal(manifest.config.agentPresets, true)
+    assert.equal(manifest.config.subagentSettings, true)
+    assert.equal(manifest.includes.subagent, true)
+    assert.equal(manifest.counts.agentPresets, 2)
+    assert.equal(manifest.counts.subagentTools, 3)
+    assert.deepEqual(manifest.subagent.settings.limits, { maxDepth: 2, maxActiveSubagents: 8 })
+    assert.deepEqual(manifest.subagent.settings.modelSelection, {
+      enabled: true,
+      allowedModels: [{ provider: 'demo-provider', model: 'demo-model' }],
+      defaultModel: { provider: 'demo-provider', model: 'demo-model' },
+    })
+    assert.deepEqual(manifest.subagent.settings.tools.map(tool => tool.toolName), ['orchestrator', 'specialist_explorer', 'specialist_tester'])
+    assert.deepEqual(manifest.subagent.settings.tools.map(tool => tool.agentPreset), ['orchestrator', 'explorer', 'tester'])
+    assert.deepEqual(manifest.subagent.settings.control, { enabled: true, interrupt: false })
+    assert.equal(manifest.subagent.settings.defaultAgentPreset, 'orchestrator')
+    assert.deepEqual(manifest.subagent.agentPresets, ['legacy/explorer/preset.yml', 'orchestrator.yml'])
     assert.deepEqual(manifest.plugins.map(plugin => [plugin.name, plugin.source]), [['demo-remote', 'registry'], ['demo-local', 'local']])
 
     const unpacked = unpackArchive(archive)
     assert.equal(unpacked.entries.has('secrets/credentials.enc.json'), true)
     assert.equal(unpacked.entries.has('history/workspace.json'), true)
+    assert.equal(unpacked.entries.has('config/agent-presets/orchestrator.yml'), true)
+    assert.equal(unpacked.entries.has('config/agent-presets/legacy/explorer/preset.yml'), true)
+    assert.equal(unpacked.entries.has('config/subagent.settings.json'), true)
+    const snapshot = JSON.parse(Buffer.from(unpacked.entries.get('config/subagent.settings.json')).toString('utf8'))
+    assert.deepEqual(snapshot.subagent, manifest.subagent)
     assert.equal(unpacked.entries.has('plugins/local/demo-local/index.js'), true)
     assert.equal(unpacked.entries.has('plugins/local/demo-local/node_modules/not-included.txt'), false)
     assert.equal(unpacked.entries.has('plugins/local/demo-local/.git/config'), false)
@@ -191,6 +279,10 @@ test('backup includes config, history, local plugins, and encrypted API keys onl
     assert.equal(info.counts.attachments, 1)
     assert.equal(info.counts.apiKeys, 2)
     assert.equal(info.counts.localPlugins, 1)
+    assert.equal(info.counts.agentPresets, 2)
+    assert.equal(info.counts.subagentTools, 3)
+    assert.equal(info.configPresent.agentPresets, true)
+    assert.equal(info.configPresent.subagentSettings, true)
     assert.deepEqual(info.apiKeyNames.sort(), ['DEMO_API_KEY', 'GITHUB_MCP_TOKEN'])
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -217,6 +309,11 @@ test('preview requires the right PIN before any restore, and rollback merges saf
     const { preview, prepared } = prepareRestore({ archive, password: '1234', context: target.context })
     assert.equal(preview.hasCredentials, true)
     assert.equal(preview.hasHistory, true)
+    assert.equal(preview.config.agentPresets, true)
+    assert.equal(preview.counts.agentPresets, 2)
+    assert.equal(preview.counts.subagentTools, 3)
+    assert.equal(preview.subagent.included, true)
+    assert.deepEqual(preview.subagent.settings.limits, { maxDepth: 2, maxActiveSubagents: 8 })
     assert.deepEqual(preview.apiKeyNames, ['DEMO_API_KEY', 'GITHUB_MCP_TOKEN'])
     assert.ok(preview.warnings.some(message => /Workspace entries/.test(message)))
 
@@ -235,6 +332,8 @@ test('preview requires the right PIN before any restore, and rollback merges saf
     assert.equal(result.ok, true)
     assert.equal(result.restartRequired, true)
     assert.equal(existsSync(result.rollbackBackup), true)
+    assert.equal(result.config.subagentSettings, true)
+    assert.equal(result.config.agentPresets, 2)
     assert.deepEqual(result.credentials, { restored: 2, names: ['DEMO_API_KEY', 'GITHUB_MCP_TOKEN'] })
     assert.deepEqual(credentials.set, [
       { name: 'DEMO_API_KEY', value: 'sk-demo-secret-123' },
@@ -258,9 +357,18 @@ test('preview requires the right PIN before any restore, and rollback merges saf
     assert.deepEqual(Object.keys(merged.tables.workspaces).sort(), ['tw1', 'w1'])
     assert.equal(merged.global.defaultWorkspaceId, 'tw1')
     assert.deepEqual(merged.global.workspaceIds.sort(), ['tw1', 'w1'])
-    assert.deepEqual(readFileSync(target.patchPath, 'utf8'), '# profile patch\n- id: demo\n')
+    assert.deepEqual(readFileSync(target.patchPath, 'utf8'), source.profilePatchText)
     assert.deepEqual(readFileSync(join(target.home, 'cordis.patch.yml'), 'utf8'), '# home patch\n')
     assert.deepEqual(readFileSync(join(target.home, 'AGENTS.md'), 'utf8'), '# Personal instructions\n')
+    assert.deepEqual(
+      readFileSync(join(target.home, '.agent-presets', 'orchestrator.yml'), 'utf8'),
+      readFileSync(join(source.home, '.agent-presets', 'orchestrator.yml'), 'utf8'),
+    )
+    assert.equal(
+      readFileSync(join(target.home, '.agent-presets', 'legacy', 'explorer', 'preset.yml'), 'utf8'),
+      'name: Explorer\n',
+    )
+    assert.equal(readFileSync(join(target.home, '.agent-presets', 'keep.yml'), 'utf8'), '# keep this target preset\n')
 
     // The rollback archive must be valid, hold the pre-restore state, and keep target API keys encrypted.
     const rollback = prepareRestore({ archive: new Uint8Array(readFileSync(result.rollbackBackup)), password: '1234', context: target.context })
@@ -387,4 +495,61 @@ test('workspace merge refuses mismatched registry versions', () => {
   assert.equal(merged.added, 0)
   assert.equal(merged.text, existing)
   assert.match(merged.warning, /version differs/)
+})
+
+test('subagent summary lets home-patch overrides win while keeping profile delegation tools', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-backup-home-subagent-test-'))
+  try {
+    const source = makeSource(root)
+    write(join(source.home, 'cordis.patch.yml'), [
+      '- id: subagent',
+      '  config:',
+      '    maxDepth: 4',
+      '    maxActiveSubagents: 12',
+      '- id: tool-subagent-control',
+      '  disabled: true',
+      '',
+    ].join('\n'))
+    const { manifest } = createBackupArchive({
+      ...source,
+      dshVersion: '0.4.0-rc.1',
+      profileName: 'desktop',
+      includeHistory: false,
+      includeCredentials: false,
+    })
+    assert.deepEqual(manifest.subagent.settings.limits, { maxDepth: 4, maxActiveSubagents: 12 })
+    assert.deepEqual(manifest.subagent.settings.control, { enabled: false, interrupt: false })
+    assert.deepEqual(manifest.subagent.settings.tools.map(tool => tool.toolName), ['orchestrator', 'specialist_explorer', 'specialist_tester'])
+    const info = getBackupInfo({ ...source, dshVersion: '0.4.0-rc.1', profileName: 'desktop' })
+    assert.equal(info.counts.subagentTools, 3)
+    assert.equal(info.counts.agentPresets, 2)
+    assert.equal(info.configPresent.subagentSettings, true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an unreadable profile patch still backs up raw config and agent presets with a warning', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-backup-bad-patch-test-'))
+  try {
+    const source = makeSource(root)
+    const damaged = 'not: [valid yaml\n'
+    write(source.patchPath, damaged)
+    const { archive, manifest } = createBackupArchive({
+      ...source,
+      dshVersion: '0.4.0-rc.1',
+      profileName: 'desktop',
+      includeHistory: false,
+      includeCredentials: false,
+    })
+    assert.ok(manifest.warnings.some(message => /Subagent settings could not be summarized from the profile patch/.test(message)))
+    assert.equal(manifest.subagent.settings.tools.length, 0)
+    assert.deepEqual(manifest.subagent.agentPresets, ['legacy/explorer/preset.yml', 'orchestrator.yml'])
+    assert.equal(manifest.subagent.included, true)
+    const unpacked = unpackArchive(archive)
+    assert.equal(Buffer.from(unpacked.entries.get('config/profile.cordis.patch.yml')).toString('utf8'), damaged)
+    assert.equal(unpacked.entries.has('config/agent-presets/orchestrator.yml'), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
