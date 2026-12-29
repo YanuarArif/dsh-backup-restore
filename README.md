@@ -24,6 +24,8 @@ Or install the package directory from a local checkout with **Plugins → Add pl
 
 After it loads, open **Backup & Restore** in the left sidebar, below **MCP Manager** and above **More**.
 
+The **This PC** section shows the active profile, chat and attachment counts, API-key count, and the number of configured **Agents** (custom `.agent-presets` files) and **Subagents** (enabled delegation tools).
+
 ## Backup
 
 1. Open **Backup & Restore**.

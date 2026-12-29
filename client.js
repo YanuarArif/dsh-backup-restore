@@ -22,11 +22,15 @@ window.__ModuleLoader__.load({
       'stat.sessions': 'Chat sessions',
       'stat.attachments': 'Attachments',
       'stat.apiKeys': 'API keys',
+      'stat.agents': 'Agents',
+      'stat.subagents': 'Subagents',
       'stat.unavailable': 'Unavailable',
       'stat.versionHint': 'Profile {profile}',
       'stat.sessionsHint': '{size} on disk',
       'stat.attachmentsHint': '{size} on disk',
       'stat.apiKeysHint': 'refs in .credentials.yaml',
+      'stat.agentsHint': 'custom presets in .agent-presets',
+      'stat.subagentsHint': 'delegation tools configured',
       'backup.title': 'Create a backup',
       'backup.description': 'Everything you choose is packed into one ZIP file. Download it and keep it somewhere safe.',
       'backup.subagentIncluded': 'Subagent settings, delegation tools, and .agent-presets files are always included.',
@@ -118,11 +122,15 @@ window.__ModuleLoader__.load({
       'stat.sessions': '聊天会话',
       'stat.attachments': '附件',
       'stat.apiKeys': 'API key',
+      'stat.agents': '智能体',
+      'stat.subagents': '子代理',
       'stat.unavailable': '不可用',
       'stat.versionHint': '配置文件 {profile}',
       'stat.sessionsHint': '占用 {size}',
       'stat.attachmentsHint': '占用 {size}',
       'stat.apiKeysHint': '.credentials.yaml 中的 refs',
+      'stat.agentsHint': '.agent-presets 中的自定义预设',
+      'stat.subagentsHint': '已配置的委派工具',
       'backup.title': '创建备份',
       'backup.description': '你选择的内容会打包成一个 ZIP 文件。请下载并妥善保存。',
       'backup.subagentIncluded': '子代理设置、委派工具和 .agent-presets 文件始终包含在备份中。',
@@ -268,7 +276,7 @@ html[data-platform='darwin'] .dbr-page {
 .dbr-info-profile { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .dbr-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .dbr-stat {
@@ -936,6 +944,16 @@ html[data-platform='darwin'] .dbr-page {
                   label: t('stat.apiKeys'),
                   value: data.counts.apiKeys === null ? t('stat.unavailable') : formatCount(data.counts.apiKeys),
                   hint: t('stat.apiKeysHint'),
+                }),
+                h(InfoStat, {
+                  label: t('stat.agents'),
+                  value: formatCount(data.counts.agentPresets),
+                  hint: t('stat.agentsHint'),
+                }),
+                h(InfoStat, {
+                  label: t('stat.subagents'),
+                  value: formatCount(data.counts.subagentTools),
+                  hint: t('stat.subagentsHint'),
                 })))
       }
 
